@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OSE - SET BAND</title>
+<style>body{background:#0a0a0a;color:#fff;font-family:Arial;text-align:center;padding:20px}h1{font-size:32px}h1 span{color:#ffcc00}.box{background:#1a1a1a;border-radius:16px;padding:20px;margin:15px 0}button{border:0;border-radius:30px;padding:16px 30px;font-size:18px;font-weight:900;cursor:pointer} .play{background:#ffcc00;color:#000}.stop{background:#ff4444;color:#fff;margin-left:10px} .genre{background:#333;color:#fff;padding:10px 16px;margin:5px;border-radius:20px;font-size:14px} .genre.on{background:#ffcc00;color:#000} input{width:90%} .bar{height:8px;background:#333;border-radius:10px;overflow:hidden;margin:10px 0}.fill{height:100%;background:#ffcc00;width:0%}</style></head>
+<body>
+<h1>OSE <span>— SET BAND</span></h1>
+<p>Type like . Real drums. You sing.</p>
+<div class="box">
+<p><b>GENRE</b></p>
+<button class="genre on" onclick="setG(this,'afro')">Afrobeats</button>
+<button class="genre" onclick="setG(this,'hiphop')">Hip-Hop</button>
+<button class="genre" onclick="setG(this,'gospel')">Gospel</button>
+<button class="genre" onclick="setG(this,'amapiano')">Amapiano</button>
+<p>BPM: <b id="bpmV">100</b></p>
+<input type="range" min="70" max="140" value="100" oninput="bpm=this.value;document.getElementById('bpmV').innerText=this.value">
+<p>VOLUME</p>
+<input type="range" min="0" max="100" value="80" oninput="vol=this.value/100">
+</div>
+<div class="box">
+<button class="play" onclick="start()">▶ PLAY REAL BEAT</button>
+<button class="stop" onclick="stop()">■ STOP</button>
+<div class="bar"><div class="fill" id="fill"></div></div>
+<p id="status">Ready. Tap PLAY.</p>
+</div>
+<div class="box"><button style="background:#fff;color:#000" onclick="rec()">● RECORD YOUR VOICE</button><p id="recT">Tap to sing on beat</p></div>
+<script>
+let ctx, bpm=100, vol=0.8, timer, step=0, genre='afro', master;
+function init(){ if(ctx) return; ctx=new (window.AudioContext||window.webkitAudioContext)(); master=ctx.createGain(); master.gain.value=vol; master.connect(ctx.destination); }
+function kick(t){ let o=ctx.createOscillator(),g=ctx.createGain(); o.frequency.setValueAtTime(150,t); o.frequency.exponentialRampToValueAtTime(40,t+0.12); g.gain.setValueAtTime(1,t); g.gain.exponentialRampToValueAtTime(0.01,t+0.25); o.connect(g); g.connect(master); o.start(t); o.stop(t+0.3); }
+function snare(t){ let b=ctx.createBuffer(1,ctx.sampleRate*0.2,ctx.sampleRate),d=b.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; let s=ctx.createBufferSource(); s.buffer=b; let f=ctx.createBiquadFilter(); f.type='highpass'; f.frequency.value=1000; let g=ctx.createGain(); g.gain.setValueAtTime(0.7,t); g.gain.exponentialRampToValueAtTime(0.01,t+0.18); s.connect(f); f.connect(g); g.connect(master); s.start(t); }
+function hat(t,open){ let b=ctx.createBuffer(1,ctx.sampleRate*0.08,ctx.sampleRate),d=b.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; let s=ctx.createBufferSource(); s.buffer=b; let f=ctx.createBiquadFilter(); f.type='highpass'; f.frequency.value=7000; let g=ctx.createGain(); g.gain.setValueAtTime(0.35,t); g.gain.exponentialRampToValueAtTime(0.01,t+(open?0.25:0.05)); s.connect(f); f.connect(g); g.connect(master); s.start(t); }
+function bass(t,note){ let o=ctx.createOscillator(),g=ctx.createGain(); o.type='sawtooth'; o.frequency.value=note; let f=ctx.createBiquadFilter(); f.type='lowpass'; f.frequency.value=400; g.gain.setValueAtTime(0.5,t); g.gain.exponentialRampToValueAtTime(0.01,t+0.3); o.connect(f); f.connect(g); g.connect(master); o.start(t); o.stop(t+0.32); }
+function pad(t){ [110,138.59,164.81].forEach(fr=>{ let o=ctx.createOscillator(),g=ctx.createGain(); o.type='triangle'; o.frequency.value=fr; g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(0.08,t+0.3); g.gain.linearRampToValueAtTime(0.0001,t+1.8); o.connect(g); g.connect(master); o.start(t); o.stop(t+1.9); }); }
+function setG(el,g){ genre=g; document.querySelectorAll('.genre').forEach(b=>b.classList.remove('on')); el.classList.add('on'); }
+function playStep(){ let t=ctx.currentTime+0.02; let s=step%16;
+ // drums
+ if(genre=='afro'){ if([0,3,6,10].includes(s)) kick(t); if([4,12].includes(s)) snare(t); if(s%2==0) hat(t,false); if(s==14) hat(t,true); }
+ if(genre=='hiphop'){ if([0,7,10].includes(s)) kick(t); if([4,12].includes(s)) snare(t); if(s%2==0) hat(t,false); }
+ if(genre=='gospel'){ if([0,8].includes(s)) kick(t); if([4,12].includes(s)) snare(t); if(s%2==0) hat(t,true); }
+ if(genre=='amapiano'){ if([0,4,8,12].includes(s)) kick(t); if(s==6||s==14) hat(t,true); if(s%2==0) hat(t,false); }
+ // bass
+ let bassNotes=[55,55,65.41,49]; let bar=Math.floor(step/16)%4; if(s==0||s==6||s==10) bass(t,bassNotes[bar]);
+ if(s==0&&bar==0) pad(t);
+ document.getElementById('fill').style.width=((step%16)/16*100)+'%';
+ document.getElementById('status').innerText='PLAYING • '+genre.toUpperCase()+' • '+bpm+' BPM • Step '+(s+1)+'/16';
+ step++;
+}
+function start(){ init(); ctx.resume(); if(timer) return; step=0; let spb=60/bpm/4; timer=setInterval(playStep,spb*1000); document.getElementById('status').innerText='PLAYING...'; }
+function stop(){ clearInterval(timer); timer=null; document.getElementById('status').innerText='Stopped. Tap PLAY again.'; document.getElementById('fill').style.width='0%'; }
+let mr, chunks=[];
+async function rec(){ if(!mr){ let st=await navigator.mediaDevices.getUserMedia({audio:true}); mr=new MediaRecorder(st); mr.ondataavailable=e=>chunks.push(e.data); mr.onstop=()=>{ let url=URL.createObjectURL(new Blob(chunks,{type:'audio/webm'})); let a=document.createElement('a'); a.href=url; a.download='ose-voice.webm'; a.innerText='⬇ DOWNLOAD YOUR VOICE'; document.getElementById('recT').appendChild(a); }; chunks=[]; mr.start(); document.getElementById('recT').innerText='● RECORDING... Tap again to stop'; } else if(mr.state=='recording'){ mr.stop(); mr=null; document.getElementById('recT').innerText='Saved! Sing again?'; } }
+setInterval(()=>{ if(master) master.gain.value=vol; },200);
+</script></body></html>
